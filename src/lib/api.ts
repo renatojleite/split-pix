@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { addMonths } from './dates';
+import { networkMessage } from './net';
 import { supabase } from './supabase';
 import type {
   Balance, Category, Entry, EntryComment, EntryType, Group, InvitePreview, Member, Profile, RepeatEvery, Rule, SplitMode,
@@ -26,7 +27,8 @@ function must<T>(res: { data: T | null; error: { message: string } | null }): T 
 
 /** Mensagens das RAISE EXCEPTION do banco já vêm em português; o resto vira genérico. */
 function friendly(message: string) {
-  if (/fetch|network/i.test(message)) return 'Sem conexão. Tente de novo.';
+  const net = networkMessage(message);
+  if (net) return net;
   if (/categories_group_id_name_key/.test(message)) return 'Já existe uma categoria com esse nome.';
   return message;
 }

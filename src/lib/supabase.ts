@@ -2,6 +2,8 @@ import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 
+import { guardedFetch } from './net';
+
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
@@ -12,6 +14,7 @@ if (!url || !key) {
 }
 
 export const supabase = createClient(url, key, {
+  global: { fetch: guardedFetch() },
   auth: {
     storage: localStorage,
     autoRefreshToken: true,

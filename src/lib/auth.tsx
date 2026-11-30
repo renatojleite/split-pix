@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { networkMessage } from './net';
 import { supabase } from './supabase';
 
 type AuthState = { session: Session | null; loading: boolean };
@@ -11,11 +12,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ session: null, loading: true });
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setState({ session: data.session, loading: false }));
+    // Servidor lento ou pausado: não segura o splash mais que 2,5 s (a sessão chega depois pelo listener).
+    const giveUp = setTimeout(() => setState((s) => (s.loading ? { session: null, loading: false } : s)), 2500);
+    supabase.auth.getSession()
+      .then(({ data }) => setState({ session: data.session, loading: false }))
+      .catch(() => setState((s) => ({ ...s, loading: false })))
+      .finally(() => clearTimeout(giveUp));
     const { data } = supabase.auth.onAuthStateChange((_event, session) =>
       setState({ session, loading: false }),
     );
-    return () => data.subscription.unsubscribe();
+    return () => { clearTimeout(giveUp); data.subscription.unsubscribe(); };
   }, []);
 
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
@@ -128,7 +134,8 @@ export function authError(e: unknown, fallback: string): string {
   if (/password.*(at least|short|6)/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.';
   if (/already registered|already exists/i.test(m)) return 'Esse e-mail já tem conta. Use "Entrar" com a sua senha.';
   if (/same.*password|different from the old/i.test(m)) return 'A nova senha precisa ser diferente da atual.';
-  if (/fetch|network/i.test(m)) return 'Sem conexão. Tente de novo.';
+  const net = networkMessage(m);
+  if (net) return net;
   if (/invalid.*email|email.*invalid/i.test(m)) return 'E-mail inválido.';
   return m || fallback;
 }
